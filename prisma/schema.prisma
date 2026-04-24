@@ -1,0 +1,50 @@
+// This tells Prisma which database to use
+datasource db {
+  provider = "sqlite"
+}
+
+// This tells Prisma to generate TypeScript client code
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ===== YOUR DATA MODELS =====
+// These replace your fake database AND your entities
+
+// The Role enum (same as before but defined here)
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id    String @id @default(uuid())  // auto-generate unique ID
+  name  String
+  email String @unique               // must be unique
+  role  Role   @default(USER)
+
+  // Relation: one User can have many CVs
+  cvs   Cv[]
+}
+
+model Skill {
+  id          String @id @default(uuid())
+  designation String
+
+  // Relation: many Skills can belong to many CVs
+  cvs         Cv[]
+}
+
+model Cv {
+  id  String @id @default(uuid())
+  name String
+  age  Int
+  job  String
+
+  // Relation to User (many CVs belong to one User)
+  owner   User   @relation(fields: [ownerId], references: [id])
+  ownerId String
+
+  // Relation to Skills (many-to-many)
+  skills  Skill[]
+}

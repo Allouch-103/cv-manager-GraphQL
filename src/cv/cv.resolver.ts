@@ -41,14 +41,14 @@ export class CvResolver {
 
   // Get all CVs
   @Query(() => [Cv], { name: 'cvs' })
-  findAll(): Cv[] {
+  async findAll(): Promise<Cv[]> {
     return this.cvService.findAll();
   }
 
   // Get one CV by ID
   // @Args extracts the argument from the GraphQL query
   @Query(() => Cv, { name: 'cv' })
-  findOne(@Args('id', { type: () => ID }) id: string): Cv {
+  async findOne(@Args('id', { type: () => ID }) id: string): Promise<Cv> {
     return this.cvService.findOne(id);
   }
 
@@ -58,15 +58,14 @@ export class CvResolver {
   // @ResolveField → Resolves a specific field of the parent type (Cv)
   // @Parent → Gives us access to the parent Cv object
   @ResolveField(() => User, { name: 'owner' })
-  resolveOwner(@Parent() cv: Cv): User | undefined {
+  async resolveOwner(@Parent() cv: Cv): Promise<User | null> {
     // cv.ownerId is the foreign key - we use it to find the actual User
     return this.userService.findById(cv.ownerId);
   }
 
   @ResolveField(() => [Skill], { name: 'skills' })
-  resolveSkills(@Parent() cv: Cv): Skill[] {
-    // cv.skillIds contains the list of skill IDs
-    return this.skillService.findByIds(cv.skillIds);
+  async resolveSkills(@Parent() cv: Cv): Promise<Skill[]> {
+    return this.cvService.getSkills(cv.id);
   }
 
   // ==================== MUTATIONS ====================
@@ -76,7 +75,7 @@ export class CvResolver {
   async createCv(
     @Args('createCvInput') createCvInput: CreateCvInput,
   ): Promise<Cv> {
-    const newCv = this.cvService.create(createCvInput);
+    const newCv = await this.cvService.create(createCvInput);
 
     // Publish event: notify all subscribers that a new CV was added
     await this.pubSub.publish(CV_ADDED, { cvAdded: newCv });
@@ -88,7 +87,7 @@ export class CvResolver {
   async updateCv(
     @Args('updateCvInput') updateCvInput: UpdateCvInput,
   ): Promise<Cv> {
-    const updatedCv = this.cvService.update(updateCvInput);
+    const updatedCv = await this.cvService.update(updateCvInput);
 
     // Publish event: notify all subscribers that a CV was updated
     await this.pubSub.publish(CV_UPDATED, { cvUpdated: updatedCv });
@@ -98,7 +97,7 @@ export class CvResolver {
 
   @Mutation(() => Cv, { name: 'removeCv' })
   async removeCv(@Args('id', { type: () => ID }) id: string): Promise<Cv> {
-    const deletedCv = this.cvService.remove(id);
+    const deletedCv = await this.cvService.remove(id);
 
     // Publish event: notify all subscribers that a CV was deleted
     await this.pubSub.publish(CV_DELETED, { cvDeleted: deletedCv });

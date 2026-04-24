@@ -1,114 +1,121 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { cvs } from '../database/database';
+import { PrismaService } from '../../prisma/prisma.service';
 import { Cv } from './entities/cv.entity';
 import { CreateCvInput } from './dto/create-cv.input';
 import { UpdateCvInput } from './dto/update-cv.input';
-import { UserService } from '../user/user.service';
-import { SkillService } from '../skill/skill.service';
 
 @Injectable()
 export class CvService {
-  // Dependency Injection: NestJS automatically provides UserService and SkillService
-  constructor(
-    private readonly userService: UserService,
-    private readonly skillService: SkillService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  // Get all CVs
-  findAll(): Cv[] {
-    return cvs as Cv[];
+  async findAll(): Promise<Cv[]> {
+    return this.prisma.cv.findMany();
   }
 
-  // Get one CV by ID
-  findOne(id: string): Cv {
-    const cv = cvs.find((cv) => cv.id === id);
-    // If CV doesn't exist, throw an error
+  async findOne(id: string): Promise<Cv> {
+    const cv = await this.prisma.cv.findUnique({
+      where: { id },
+    });
+
     if (!cv) {
       throw new NotFoundException(`CV with id ${id} not found`);
     }
-    return cv as Cv;
+
+    return cv;
   }
 
-  // Create a new CV
-  create(createCvInput: CreateCvInput): Cv {
-    // VALIDATION: Check if the owner (user) exists
-    const owner = this.userService.findById(createCvInput.ownerId);
+  async create(createCvInput: CreateCvInput): Promise<Cv> {
+    const { ownerId, skillIds, ...cvData } = createCvInput;
+
+    // VALIDATION: check user exists
+    const owner = await this.prisma.user.findUnique({
+      where: { id: ownerId },
+    });
     if (!owner) {
-      throw new NotFoundException(
-        `User with id ${createCvInput.ownerId} not found`,
-      );
+      throw new NotFoundException(`User with id ${ownerId} not found`);
     }
 
-    // VALIDATION: Check if all skills exist
-    for (const skillId of createCvInput.skillIds) {
-      const skill = this.skillService.findById(skillId);
-      if (!skill) {
-        throw new NotFoundException(`Skill with id ${skillId} not found`);
-      }
+    // VALIDATION: check all skills exist
+    const foundSkills = await this.prisma.skill.findMany({
+      where: { id: { in: skillIds } },
+    });
+    if (foundSkills.length !== skillIds.length) {
+      throw new NotFoundException('One or more skills not found');
     }
 
-    // Generate a simple ID (in real apps, database generates this)
-    const newCv: Cv = {
-      id: String(cvs.length + 1),
-      name: createCvInput.name,
-      age: createCvInput.age,
-      job: createCvInput.job,
-      ownerId: createCvInput.ownerId,
-      skillIds: createCvInput.skillIds,
-    };
-
-    // Add to our "database"
-    cvs.push(newCv as any);
-    return newCv;
+    // Create CV with Prisma
+    return this.prisma.cv.create({
+      data: {
+        ...cvData,
+        owner: { connect: { id: ownerId } },
+        skills: {
+          connect: skillIds.map((id) => ({ id })),
+        },
+      },
+    });
   }
 
-  // Update an existing CV
-  update(updateCvInput: UpdateCvInput): Cv {
-    const index = cvs.findIndex((cv) => cv.id === updateCvInput.id);
-    if (index === -1) {
-      throw new NotFoundException(`CV with id ${updateCvInput.id} not found`);
-    }
+  async update(updateCvInput: UpdateCvInput): Promise<Cv> {
+    const { id, ownerId, skillIds, ...cvData } = updateCvInput;
 
-    // VALIDATION: Check new ownerId if provided
-    if (updateCvInput.ownerId) {
-      const owner = this.userService.findById(updateCvInput.ownerId);
-      if (!owner) {
-        throw new NotFoundException(
-          `User with id ${updateCvInput.ownerId} not found`,
-        );
-      }
-    }
-
-    // VALIDATION: Check new skillIds if provided
-    if (updateCvInput.skillIds) {
-      for (const skillId of updateCvInput.skillIds) {
-        const skill = this.skillService.findById(skillId);
-        if (!skill) {
-          throw new NotFoundException(`Skill with id ${skillId} not found`);
-        }
-      }
-    }
-
-    // Spread operator: merge existing CV data with updated fields
-    // {...existing, ...updates} means: take all existing fields, override with new values
-    const updatedCv = {
-      ...cvs[index],
-      ...updateCvInput,
-    };
-
-    cvs[index] = updatedCv;
-    return updatedCv as Cv;
-  }
-
-  // Delete a CV
-  remove(id: string): Cv {
-    const index = cvs.findIndex((cv) => cv.id === id);
-    if (index === -1) {
+    // Check CV exists
+    const existing = await this.prisma.cv.findUnique({ where: { id } });
+    if (!existing) {
       throw new NotFoundException(`CV with id ${id} not found`);
     }
 
-    // Remove from array and return the deleted CV
-    const [deletedCv] = cvs.splice(index, 1);
-    return deletedCv as Cv;
+    // Build update data dynamically
+    const data: any = { ...cvData };
+
+    if (ownerId) {
+      const owner = await this.prisma.user.findUnique({
+        where: { id: ownerId },
+      });
+      if (!owner) {
+        throw new NotFoundException(`User with id ${ownerId} not found`);
+      }
+      data.owner = { connect: { id: ownerId } };
+    }
+
+    if (skillIds) {
+      const foundSkills = await this.prisma.skill.findMany({
+        where: { id: { in: skillIds } },
+      });
+      if (foundSkills.length !== skillIds.length) {
+        throw new NotFoundException('One or more skills not found');
+      }
+      // set: replaces ALL existing skills with new ones
+      data.skills = { set: skillIds.map((id) => ({ id })) };
+    }
+
+    return this.prisma.cv.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async remove(id: string): Promise<Cv> {
+    const existing = await this.prisma.cv.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`CV with id ${id} not found`);
+    }
+
+    return this.prisma.cv.delete({
+      where: { id },
+    });
+  }
+
+  // Helper: get owner of a CV (for field resolver)
+  async getOwner(ownerId: string) {
+    return this.prisma.user.findUnique({ where: { id: ownerId } });
+  }
+
+  // Helper: get skills of a CV (for field resolver)
+  async getSkills(cvId: string) {
+    return this.prisma.skill.findMany({
+      where: {
+        cvs: { some: { id: cvId } },
+      },
+    });
   }
 }

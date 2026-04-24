@@ -8,12 +8,12 @@ export class UserResolver {
   constructor(private readonly userService: UserService) {}
 
   @Query(() => [User], { name: 'users' })
-  findAll(): User[] {
+  async findAll(): Promise<User[]> {
     return this.userService.findAll();
   }
 
   @Query(() => User, { name: 'user' })
-  findOne(@Args('id', { type: () => ID }) id: string): User {
+  async findOne(@Args('id', { type: () => ID }) id: string): Promise<User | null> {
     return this.userService.findById(id);
   }
 }

@@ -20,7 +20,7 @@ export class Cv {
   ownerId: string;
 
 
-  skillIds: string[];
+  skillIds?: string[];
 
 
   @Field(() => User, { nullable: true })

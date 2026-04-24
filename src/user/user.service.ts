@@ -1,17 +1,21 @@
-import { Injectable } from '@nestjs/common';
-import { users } from '../database/database';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
 import { User } from './entities/user.entity';
 
-// @Injectable() → Marks this class as a provider that can be injected
 @Injectable()
 export class UserService {
-  // Find a user by their ID
-  findById(id: string): User | undefined {
-    return users.find((user) => user.id === id) as User | undefined;
+  // Inject PrismaService instead of using fake database
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(): Promise<User[]> {
+    // prisma.user.findMany() = SELECT * FROM users
+    return this.prisma.user.findMany();
   }
 
-  // Find all users
-  findAll(): User[] {
-    return users as User[];
-}
+  async findById(id: string): Promise<User | null> {
+    // prisma.user.findUnique() = SELECT * FROM users WHERE id = ?
+    return this.prisma.user.findUnique({
+      where: { id },
+    });
+  }
 }

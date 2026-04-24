@@ -5,6 +5,7 @@ import { join } from 'path';
 import { CvModule } from './cv/cv.module';
 import { UserModule } from './user/user.module';
 import { SkillModule } from './skill/skill.module';
+import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { SkillModule } from './skill/skill.module';
       },
     }),
     // Import our feature modules
+    PrismaModule,
     CvModule,
     UserModule,
     SkillModule,

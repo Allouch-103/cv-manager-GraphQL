@@ -1,21 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import { skills } from '../database/database';
+import { PrismaService } from '../../prisma/prisma.service';
 import { Skill } from './entities/skill.entity';
 
 @Injectable()
 export class SkillService {
-  // Find a skill by ID
-  findById(id: string): Skill | undefined {
-    return skills.find((skill) => skill.id === id) as Skill | undefined;
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findAll(): Promise<Skill[]> {
+    return this.prisma.skill.findMany();
   }
 
-  // Find multiple skills by their IDs
-  findByIds(ids: string[]): Skill[] {
-    return skills.filter((skill) => ids.includes(skill.id)) as Skill[];
+  async findById(id: string): Promise<Skill | null> {
+    return this.prisma.skill.findUnique({
+      where: { id },
+    });
   }
 
-  // Find all skills
-  findAll(): Skill[] {
-    return skills as Skill[];
+  async findByIds(ids: string[]): Promise<Skill[]> {
+    // prisma WHERE IN - find all skills whose id is in the array
+    return this.prisma.skill.findMany({
+      where: {
+        id: { in: ids },
+      },
+    });
   }
 }

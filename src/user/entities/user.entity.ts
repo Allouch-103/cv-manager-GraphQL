@@ -1,12 +1,5 @@
 import { ObjectType, Field, ID, registerEnumType } from '@nestjs/graphql';
-
-// Define the Role enum and register it with GraphQL
-// An enum is a fixed set of possible values
-export enum Role {
-  USER = 'USER',
-  ADMIN = 'ADMIN',
-}
-
+import { Role } from '@prisma/client';
 
 registerEnumType(Role, {
   name: 'Role',
