@@ -1,0 +1,67 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+input CreateCvInput {
+  age: Int!
+  job: String!
+  name: String!
+  ownerId: String!
+  skillIds: [String!]!
+}
+
+type Cv {
+  age: Int!
+  id: ID!
+  job: String!
+  name: String!
+  owner: User!
+  skills: [Skill!]!
+}
+
+type Mutation {
+  createCv(createCvInput: CreateCvInput!): Cv!
+  removeCv(id: ID!): Cv!
+  updateCv(updateCvInput: UpdateCvInput!): Cv!
+}
+
+type Query {
+  cv(id: ID!): Cv!
+  cvs: [Cv!]!
+  skills: [Skill!]!
+  user(id: ID!): User!
+  users: [User!]!
+}
+
+"""The role of the user (USER or ADMIN)"""
+enum Role {
+  ADMIN
+  USER
+}
+
+type Skill {
+  designation: String!
+  id: ID!
+}
+
+type Subscription {
+  cvAdded: Cv!
+  cvDeleted: Cv!
+  cvUpdated: Cv!
+}
+
+input UpdateCvInput {
+  age: Int
+  id: ID!
+  job: String
+  name: String
+  ownerId: String
+  skillIds: [String!]
+}
+
+type User {
+  email: String!
+  id: ID!
+  name: String!
+  role: Role!
+}
